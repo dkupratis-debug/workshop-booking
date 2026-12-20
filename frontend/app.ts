@@ -34,11 +34,32 @@ const state: {
 let refreshedAt: Date | null = null;
 let activityCount = 0;
 let slotButtons = new Map<string, HTMLButtonElement>();
+let raceButtons = new Map<string, HTMLButtonElement>();
+type FocusTarget = (() => HTMLElement | null | undefined) | null;
 function announce(message: string): void { status.textContent = message; }
 function isAvailable(slot: Slot): boolean { return !slot.reservation || slot.reservation.status !== "active"; }
-function restoreSlotFocus(slotId: string): void {
-  if (document.activeElement === document.body) {
-    (slotButtons.get(slotId) ?? byId("schedule-title")).focus();
+function captureFocus(): FocusTarget {
+  const focused = document.activeElement;
+  for (const [slotId, button] of slotButtons) {
+    if (focused === button) return () => slotButtons.get(slotId);
+  }
+  for (const [key, button] of raceButtons) {
+    if (focused === button) return () => raceButtons.get(key);
+  }
+  if (focused instanceof HTMLElement && focused.id) {
+    const id = focused.id;
+    return () => document.getElementById(id);
+  }
+  return null;
+}
+function restoreFocus(target: FocusTarget, fallback: HTMLElement): void {
+  // Rendering replaces dynamic controls. Restore the initiating control only
+  // when the user has not moved focus elsewhere while the request was pending.
+  if (target && document.activeElement === document.body) {
+    const candidate = target();
+    const unavailable = candidate instanceof HTMLButtonElement || candidate instanceof HTMLSelectElement
+      ? candidate.disabled : false;
+    (candidate?.isConnected && !unavailable ? candidate : fallback).focus();
   }
 }
 function outcomeNodes(outcome: Outcome): HTMLElement {
@@ -55,6 +76,7 @@ function outcomeNodes(outcome: Outcome): HTMLElement {
 }
 function requestDetails(request: BookingRequest): HTMLDetailsElement {
   const details = element("details", "request-details");
+  details.dataset.requestIdentity = JSON.stringify([request.actor, request.slot_id, request.request_key]);
   details.append(element("summary", "", "Request identity"));
   const list = element("dl", "identity");
   for (const [name, value] of [["Actor", actorName(request.actor)], ["Slot", request.slot_id], ["Key", request.request_key]]) {
@@ -92,6 +114,7 @@ function renderLast(): void {
 }
 function renderRace(): void {
   racePanel.replaceChildren();
+  raceButtons = new Map();
   if (state.racePending) {
     racePanel.append(element("p", "pending-copy", "Both requests are in flight. Waiting for their actual responses."));
   } else if (state.race.length === 0) {
@@ -104,6 +127,7 @@ function renderRace(): void {
       const button = element("button", "button button-small button-quiet", "Retry " + actorName(result.request.actor) + " request");
       button.type = "button";
       button.disabled = state.busy;
+      raceButtons.set(result.request.actor + ":" + result.request.request_key, button);
       button.addEventListener("click", () => { void submitBooking(result.request, true); });
       card.append(button);
       racePanel.append(card);
@@ -160,6 +184,13 @@ function renderSchedule(): void {
   }
 }
 function render(): void {
+  // A request can finish while someone is reading its identity. Keep that
+  // disclosure open and focused rather than sending them back to the schedule.
+  const disclosures = [lastPanel, racePanel].flatMap(panel =>
+    [...panel.querySelectorAll<HTMLDetailsElement>("details.request-details")].map(details => ({
+      panel, identity: details.dataset.requestIdentity, open: details.open,
+      focused: details.contains(document.activeElement),
+    })));
   const open = state.slots.filter(isAvailable);
   byId("summary-open").textContent = state.loaded ? String(open.length) : "\u2014";
   byId("summary-days").textContent = state.loaded ? String(groupSlots(state.slots, state.zone).length) : "\u2014";
@@ -181,6 +212,14 @@ function render(): void {
   renderSchedule();
   renderLast();
   renderRace();
+  for (const saved of disclosures) {
+    const details = [...saved.panel.querySelectorAll<HTMLDetailsElement>("details.request-details")]
+      .find(item => item.dataset.requestIdentity === saved.identity);
+    if (details) {
+      details.open = saved.open;
+      if (saved.focused && document.activeElement === document.body) details.querySelector("summary")?.focus();
+    }
+  }
 }
 async function refreshSchedule(): Promise<boolean> {
   try {
@@ -202,6 +241,7 @@ async function refreshSchedule(): Promise<boolean> {
 }
 async function submitBooking(request: BookingRequest, isRetry: boolean): Promise<void> {
   if (state.busy) return;
+  const focus = captureFocus();
   state.busy = true;
   state.last = isRetry ? retryBooking({ request, pending: false, outcome: null }) : beginBooking(request);
   render();
@@ -213,10 +253,11 @@ async function submitBooking(request: BookingRequest, isRetry: boolean): Promise
   state.busy = false;
   render();
   announce(outcomeTitle(outcome) + ". " + (fresh ? "Availability refreshed." : "Availability refresh failed."));
-  restoreSlotFocus(request.slot_id);
+  restoreFocus(focus, byId("schedule-title"));
 }
 async function cancelSlot(slot: Slot): Promise<void> {
   if (state.busy || !state.fresh || !slot.reservation) return;
+  const focus = captureFocus();
   const sentActor = state.actor;
   state.busy = true;
   render();
@@ -230,11 +271,12 @@ async function cancelSlot(slot: Slot): Promise<void> {
   byId("cancel-result").replaceChildren(outcomeNodes(outcome));
   byId("cancel-result").hidden = false;
   announce(outcomeTitle(outcome) + ". " + (fresh ? "Availability refreshed." : "Availability refresh failed."));
-  restoreSlotFocus(slot.id);
+  restoreFocus(focus, byId("schedule-title"));
 }
 async function runRace(): Promise<void> {
   const slotId = raceSelect.value;
   if (state.busy || !state.fresh || !state.slots.some(slot => slot.id === slotId && isAvailable(slot))) return;
+  const focus = captureFocus();
   state.busy = true;
   state.racePending = true;
   state.race = [];
@@ -249,6 +291,7 @@ async function runRace(): Promise<void> {
   render();
   announce("Both requests have finished. Read each result below. " +
     (fresh ? "Availability refreshed." : "Availability refresh failed."));
+  restoreFocus(focus, racePanel);
 }
 actor.addEventListener("change", () => {
   state.actor = actor.value === "jordan" ? "jordan" : "avery";
@@ -264,6 +307,7 @@ raceButton.addEventListener("click", () => { void runRace(); });
 retry.addEventListener("click", () => { if (state.last) void submitBooking(state.last.request, true); });
 refresh.addEventListener("click", () => { void refreshOnly(); });
 async function refreshOnly(): Promise<void> {
+  const focus = captureFocus();
   state.busy = true;
   render();
   announce("Reading availability from the local database.");
@@ -271,5 +315,6 @@ async function refreshOnly(): Promise<void> {
   state.busy = false;
   render();
   announce(fresh ? "Availability refreshed." : "Could not refresh the schedule. Check the message above.");
+  restoreFocus(focus, byId("schedule-title"));
 }
 void refreshOnly();

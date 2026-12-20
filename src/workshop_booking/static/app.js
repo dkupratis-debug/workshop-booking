@@ -32,11 +32,33 @@ const state = {
 let refreshedAt = null;
 let activityCount = 0;
 let slotButtons = new Map();
+let raceButtons = new Map();
 function announce(message) { status.textContent = message; }
 function isAvailable(slot) { return !slot.reservation || slot.reservation.status !== "active"; }
-function restoreSlotFocus(slotId) {
-    if (document.activeElement === document.body) {
-        (slotButtons.get(slotId) ?? byId("schedule-title")).focus();
+function captureFocus() {
+    const focused = document.activeElement;
+    for (const [slotId, button] of slotButtons) {
+        if (focused === button)
+            return () => slotButtons.get(slotId);
+    }
+    for (const [key, button] of raceButtons) {
+        if (focused === button)
+            return () => raceButtons.get(key);
+    }
+    if (focused instanceof HTMLElement && focused.id) {
+        const id = focused.id;
+        return () => document.getElementById(id);
+    }
+    return null;
+}
+function restoreFocus(target, fallback) {
+    // Rendering replaces dynamic controls. Restore the initiating control only
+    // when the user has not moved focus elsewhere while the request was pending.
+    if (target && document.activeElement === document.body) {
+        const candidate = target();
+        const unavailable = candidate instanceof HTMLButtonElement || candidate instanceof HTMLSelectElement
+            ? candidate.disabled : false;
+        (candidate?.isConnected && !unavailable ? candidate : fallback).focus();
     }
 }
 function outcomeNodes(outcome) {
@@ -51,6 +73,7 @@ function outcomeNodes(outcome) {
 }
 function requestDetails(request) {
     const details = element("details", "request-details");
+    details.dataset.requestIdentity = JSON.stringify([request.actor, request.slot_id, request.request_key]);
     details.append(element("summary", "", "Request identity"));
     const list = element("dl", "identity");
     for (const [name, value] of [["Actor", actorName(request.actor)], ["Slot", request.slot_id], ["Key", request.request_key]]) {
@@ -91,6 +114,7 @@ function renderLast() {
 }
 function renderRace() {
     racePanel.replaceChildren();
+    raceButtons = new Map();
     if (state.racePending) {
         racePanel.append(element("p", "pending-copy", "Both requests are in flight. Waiting for their actual responses."));
     }
@@ -104,6 +128,7 @@ function renderRace() {
             const button = element("button", "button button-small button-quiet", "Retry " + actorName(result.request.actor) + " request");
             button.type = "button";
             button.disabled = state.busy;
+            raceButtons.set(result.request.actor + ":" + result.request.request_key, button);
             button.addEventListener("click", () => { void submitBooking(result.request, true); });
             card.append(button);
             racePanel.append(card);
@@ -160,6 +185,12 @@ function renderSchedule() {
     }
 }
 function render() {
+    // A request can finish while someone is reading its identity. Keep that
+    // disclosure open and focused rather than sending them back to the schedule.
+    const disclosures = [lastPanel, racePanel].flatMap(panel => [...panel.querySelectorAll("details.request-details")].map(details => ({
+        panel, identity: details.dataset.requestIdentity, open: details.open,
+        focused: details.contains(document.activeElement),
+    })));
     const open = state.slots.filter(isAvailable);
     byId("summary-open").textContent = state.loaded ? String(open.length) : "\u2014";
     byId("summary-days").textContent = state.loaded ? String(groupSlots(state.slots, state.zone).length) : "\u2014";
@@ -183,6 +214,15 @@ function render() {
     renderSchedule();
     renderLast();
     renderRace();
+    for (const saved of disclosures) {
+        const details = [...saved.panel.querySelectorAll("details.request-details")]
+            .find(item => item.dataset.requestIdentity === saved.identity);
+        if (details) {
+            details.open = saved.open;
+            if (saved.focused && document.activeElement === document.body)
+                details.querySelector("summary")?.focus();
+        }
+    }
 }
 async function refreshSchedule() {
     try {
@@ -206,6 +246,7 @@ async function refreshSchedule() {
 async function submitBooking(request, isRetry) {
     if (state.busy)
         return;
+    const focus = captureFocus();
     state.busy = true;
     state.last = isRetry ? retryBooking({ request, pending: false, outcome: null }) : beginBooking(request);
     render();
@@ -217,11 +258,12 @@ async function submitBooking(request, isRetry) {
     state.busy = false;
     render();
     announce(outcomeTitle(outcome) + ". " + (fresh ? "Availability refreshed." : "Availability refresh failed."));
-    restoreSlotFocus(request.slot_id);
+    restoreFocus(focus, byId("schedule-title"));
 }
 async function cancelSlot(slot) {
     if (state.busy || !state.fresh || !slot.reservation)
         return;
+    const focus = captureFocus();
     const sentActor = state.actor;
     state.busy = true;
     render();
@@ -235,12 +277,13 @@ async function cancelSlot(slot) {
     byId("cancel-result").replaceChildren(outcomeNodes(outcome));
     byId("cancel-result").hidden = false;
     announce(outcomeTitle(outcome) + ". " + (fresh ? "Availability refreshed." : "Availability refresh failed."));
-    restoreSlotFocus(slot.id);
+    restoreFocus(focus, byId("schedule-title"));
 }
 async function runRace() {
     const slotId = raceSelect.value;
     if (state.busy || !state.fresh || !state.slots.some(slot => slot.id === slotId && isAvailable(slot)))
         return;
+    const focus = captureFocus();
     state.busy = true;
     state.racePending = true;
     state.race = [];
@@ -256,6 +299,7 @@ async function runRace() {
     render();
     announce("Both requests have finished. Read each result below. " +
         (fresh ? "Availability refreshed." : "Availability refresh failed."));
+    restoreFocus(focus, racePanel);
 }
 actor.addEventListener("change", () => {
     state.actor = actor.value === "jordan" ? "jordan" : "avery";
@@ -272,6 +316,7 @@ retry.addEventListener("click", () => { if (state.last)
     void submitBooking(state.last.request, true); });
 refresh.addEventListener("click", () => { void refreshOnly(); });
 async function refreshOnly() {
+    const focus = captureFocus();
     state.busy = true;
     render();
     announce("Reading availability from the local database.");
@@ -279,5 +324,6 @@ async function refreshOnly() {
     state.busy = false;
     render();
     announce(fresh ? "Availability refreshed." : "Could not refresh the schedule. Check the message above.");
+    restoreFocus(focus, byId("schedule-title"));
 }
 void refreshOnly();
