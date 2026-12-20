@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workshop-booking"
+version = "0.1.0"
+description = "A local workshop reservation demo with atomic booking, retry-safe requests and concurrency tests."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{name = "David Kupratis"}]
+dependencies = ["Flask==3.1.3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1.2,<2"]
+
+[project.urls]
+Homepage = "https://dkupratis-debug.github.io/"
+Repository = "https://github.com/dkupratis-debug/workshop-booking"
+Issues = "https://github.com/dkupratis-debug/workshop-booking/issues"
+
+[project.scripts]
+workshop-booking = "workshop_booking.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+workshop_booking = ["templates/*.html", "static/*.js", "static/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

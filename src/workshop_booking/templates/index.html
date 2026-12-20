@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Workshop Booking &middot; A local workbench demo</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#schedule-title">Skip to available times</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Workshop Booking home"><span class="brand-mark" aria-hidden="true">WB</span><span>Workshop<span class="brand-subtitle">Booking</span></span></a>
+      <span class="local-label"><span class="status-dot" aria-hidden="true"></span>Fictional &amp; local</span>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow">A MODEL-RAILROAD WORKBENCH / DURANGO, COLORADO</p>
+          <h1 id="page-title">Make time for<br>the details.</h1>
+          <p class="hero-description">One workbench, a few open hours, and a careful approach to shared time. Reserve a slot, retry a request, or see what happens when two people ask at once.</p>
+        </div>
+        <aside class="bench-note" aria-label="How this demo works">
+          <div class="ridge" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p class="bench-note-kicker">THE WORKBENCH RULE</p>
+          <p class="bench-note-title">One time.<br>One active reservation.</p>
+          <p>SQLite keeps the record. Refresh the page to check what stayed saved.</p>
+          <div class="bench-note-footer"><span class="tiny-rule"></span><span>Built for trying things.</span></div>
+        </aside>
+      </section>
+      <div class="demo-notice">
+        <strong>This is a fictional local demo.</strong> Avery and Jordan are selectable test actors, not authenticated accounts. No real appointments, payments, emails, or sign-in.
+      </div>
+      <section class="controls" aria-label="Schedule preferences">
+        <div class="field">
+          <label for="actor">Send requests as</label>
+          <select id="actor"><option value="avery">Avery &mdash; demo actor</option><option value="jordan">Jordan &mdash; demo actor</option></select>
+          <span class="field-note">Changing actors is not signing in.</span>
+        </div>
+        <div class="field">
+          <label for="timezone">Show times in</label>
+          <select id="timezone"><option value="America/Denver">Durango &middot; Mountain time</option><option value="UTC">UTC</option></select>
+          <span class="field-note">The same slots, in your selected time zone.</span>
+        </div>
+        <div class="refresh-control">
+          <button class="button button-quiet" id="refresh" type="button">Refresh availability</button>
+          <span id="network-state" class="field-note">Reading local data</span>
+        </div>
+      </section>
+      <div id="load-warning" class="alert" role="alert" hidden></div>
+      <p id="schedule-status" class="live-status" role="status" aria-live="polite" aria-atomic="true">Reading availability from the local database.</p>
+      <div class="work-area">
+        <section class="schedule-section" aria-labelledby="schedule-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">01 / FIND AN HOUR</p><h2 id="schedule-title" tabindex="-1">At the workbench</h2><p id="schedule-zone" class="section-note">All times in Durango &middot; Mountain time</p></div>
+            <div class="schedule-summary" aria-label="Schedule summary"><span><strong id="summary-open">&mdash;</strong>available</span><span><strong id="summary-days">&mdash;</strong>days</span></div>
+          </div>
+          <div id="slots" aria-busy="true"><p class="schedule-empty">Reading the local schedule&hellip;</p></div>
+          <p id="refresh-time" class="fine-print">Availability is read from your local database.</p>
+          <div id="cancel-result" class="cancel-result" hidden></div>
+        </section>
+        <aside class="request-sidebar" aria-labelledby="last-title">
+          <section class="panel request-panel">
+            <p class="eyebrow">02 / CHECK THE RECEIPT</p>
+            <h2 id="last-title">Last booking</h2>
+            <p class="section-note">A retry asks about the same request. It does not silently create a new one.</p>
+            <div id="last-booking"><p class="empty-copy">Your next booking will appear here.</p></div>
+            <button class="button button-primary retry-button" id="retry-booking" type="button" disabled>Retry last booking</button>
+            <p class="fine-print">Keeps the original actor, slot, and request key &mdash; even after a network failure. A new Reserve action creates a new key. This receipt is kept until the page reloads.</p>
+          </section>
+          <section class="panel how-panel" aria-labelledby="try-title">
+            <h2 id="try-title">Three things to try</h2>
+            <ol class="try-list">
+              <li><strong>Reserve, then retry.</strong><span>The server should return the same reservation ID.</span></li>
+              <li><strong>Cancel, then retry.</strong><span>The old request should stay cancelled. Book again with Reserve to make a new reservation.</span></li>
+              <li><strong>Refresh the page.</strong><span>Availability comes back from SQLite, not the browser's memory.</span></li>
+            </ol>
+          </section>
+        </aside>
+      </div>
+      <section class="race-section" aria-labelledby="race-title">
+        <div class="race-intro">
+          <p class="eyebrow">03 / ASK AT THE SAME TIME</p>
+          <h2 id="race-title">Two requests.<br>One shared slot.</h2>
+          <p>Send Avery and Jordan's requests concurrently, with different keys. Read both actual responses. A conflict, a busy database, or a missing network response is shown as it happens.</p>
+          <p class="fine-print">This makes real changes to this local demo database. It runs only when you press the button.</p>
+        </div>
+        <div class="race-workspace">
+          <div class="race-controls">
+            <div class="field"><label for="race-slot">Available time to compete for</label><select id="race-slot" disabled><option value="">Loading available times</option></select></div>
+            <button class="button button-primary" id="race-button" type="button" disabled>Send both requests</button>
+          </div>
+          <div id="race-results" class="race-results"><p class="empty-copy">No race has run. Choose an available time, then send both requests.</p></div>
+        </div>
+      </section>
+      <section class="activity-section" aria-labelledby="activity-title">
+        <div class="section-heading"><div><p class="eyebrow">THE PAPER TRAIL</p><h2 id="activity-title">This visit</h2></div><p class="section-note">Most recent first &middot; up to 8 responses</p></div>
+        <ol id="activity" class="activity-list"><li class="empty-copy">No requests sent yet. Start with an available hour above.</li></ol>
+      </section>
+      <noscript><p class="alert">This demo needs JavaScript to read slots and send requests. Enable it, then reload the page. No booking has been sent by this page.</p></noscript>
+    </main>
+    <footer class="site-footer"><span>Workshop Booking</span><span>Fictional workshop &middot; local development demo &middot; no real bookings</span></footer>
+  </div>
+</body>
+</html>

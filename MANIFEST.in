@@ -1,0 +1,7 @@
+include package.json package-lock.json tsconfig.json SECURITY.md CONTRIBUTING.md
+recursive-include frontend *.ts
+recursive-include frontend-tests *.mjs
+recursive-include tests *.py
+recursive-include scripts *.py
+recursive-include docs *.md *.png
+recursive-include .github *.yml
