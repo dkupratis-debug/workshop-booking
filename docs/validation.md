@@ -4,8 +4,8 @@ Local checks on December 20, 2026. The CI badges in the README link to hosted re
 
 ## Automated
 
-- **97 Python tests** passed on Windows with Python 3.13.17 and Flask 3.1.3.
-- **13 frontend tests** passed on Node 22.24.0 and Node 26.8.2. Repeating the tests across runtimes does not make them 26 distinct tests.
+- **103 Python tests** passed on Windows with Python 3.13.17 and Flask 3.1.3.
+- **25 frontend tests** passed on Node 22.24.0 and Node 26.8.2. Repeating the tests across runtimes does not increase the number of distinct tests.
 - TypeScript 5.9.3 strict compilation, Ruff lint/format, and actionlint passed. Optional actionlint shellcheck/pyflakes integrations were unavailable locally.
 - The built Python wheel was installed into a temporary folder outside the source tree. A subprocess verified it imported that installed copy and served its HTML, JavaScript modules, stylesheet and database health response.
 - npm reported no known vulnerabilities in the checked frontend dependency tree. This is not a full application or Python dependency audit.
@@ -35,3 +35,12 @@ The final capture had no horizontal document overflow at 320, 360 or 768 pixels,
 - The installed-wheel check resolves both paths before comparing them, accommodating Windows temporary-directory aliases.
 
 Security scope remains in [SECURITY.md](../SECURITY.md). Fictional actor selection is not authentication, and no public application deployment is claimed.
+
+## Follow-up reliability review, December 20
+
+- Six backend regressions cover duplicate actor/slot/key fields, escaped duplicate names and limited diagnostic logging on unexpected failures. They failed before the changes and pass afterward. Application error diagnostics contain endpoint/type and SQLite error code where applicable, not exception messages or request contents. The development server has its own access log.
+- Twelve additional frontend cases cover mismatched reservation identities/status, duplicate slot IDs, invalid time ranges and valid cancellation replays. Ten exposed incorrect acceptance in the original adapter; the other two preserve valid behavior.
+- Browser checks confirmed that a failed post-cancellation refresh moves focus to the schedule heading instead of a disabled control; a race retry returns focus to its own retry button; and an open, focused request-identity disclosure remains open and focused when a pending request finishes. Initial loading does not automatically move focus.
+- Retry wording now distinguishes replay of a successful booking from a previously failed attempt that can succeed later.
+
+These follow-up results are local. The successful published CI/CodeQL runs for the initial commit do not establish hosted results for this later patch.

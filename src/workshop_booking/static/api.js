@@ -15,7 +15,8 @@ function reservation(value) {
 function isSlot(value) {
     if (!record(value) || !isId(value.id) ||
         typeof value.starts_at !== "string" || typeof value.ends_at !== "string" ||
-        !Number.isFinite(Date.parse(value.starts_at)) || !Number.isFinite(Date.parse(value.ends_at)))
+        !Number.isFinite(Date.parse(value.starts_at)) || !Number.isFinite(Date.parse(value.ends_at)) ||
+        Date.parse(value.ends_at) <= Date.parse(value.starts_at))
         return false;
     const saved = value.reservation;
     return saved === null || (record(saved) && isId(saved.id) && isActor(saved.actor) &&
@@ -44,6 +45,7 @@ export async function loadSchedule(fetcher = fetch) {
         if (!response.ok)
             throw new Error(errorText(body, response.status));
         if (!record(body) || !Array.isArray(body.slots) || !body.slots.every(isSlot) ||
+            new Set(body.slots.map(slot => slot.id)).size !== body.slots.length ||
             !Array.isArray(body.actors) || body.actors.length !== 2 ||
             !actors.every(actor => body.actors.includes(actor))) {
             throw new Error("The schedule response could not be verified. Try refreshing.");
@@ -59,7 +61,7 @@ export async function loadSchedule(fetcher = fetch) {
         clearTimeout(timeout);
     }
 }
-async function post(path, body, booking, fetcher) {
+async function post(path, body, booking, matchesRequest, fetcher) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
@@ -74,10 +76,10 @@ async function post(path, body, booking, fetcher) {
             const extra = response.status === 503 ? " The database is busy; wait a moment before retrying." : "";
             return { kind: "http", ok: false, status: response.status, message: errorText(payload, response.status) + extra, code };
         }
-        if (!record(payload) || !reservation(payload.reservation) ||
+        if (!record(payload) || !reservation(payload.reservation) || !matchesRequest(payload.reservation) ||
             (booking && typeof payload.replayed !== "boolean")) {
             return { kind: "http", ok: false, status: response.status, code: "invalid_response",
-                message: "The response was incomplete. The request may have been applied. Refresh availability or retry the same booking to confirm." };
+                message: "The response could not be verified. The request may have been applied. Refresh availability or retry the same booking to confirm." };
         }
         return { kind: "http", ok: true, status: response.status, reservation: payload.reservation,
             replayed: booking ? payload.replayed : undefined,
@@ -94,10 +96,11 @@ async function post(path, body, booking, fetcher) {
     }
 }
 export function sendBooking(request, fetcher = fetch) {
-    return post("/api/reservations", request, true, fetcher);
+    const expected = { ...request };
+    return post("/api/reservations", expected, true, saved => saved.slot_id === expected.slot_id && saved.actor === expected.actor, fetcher);
 }
 export function sendCancellation(id, actor, fetcher = fetch) {
-    return post("/api/reservations/" + encodeURIComponent(id) + "/cancel", { actor }, false, fetcher);
+    return post("/api/reservations/" + encodeURIComponent(id) + "/cancel", { actor }, false, saved => saved.id === id && saved.actor === actor && saved.status === "cancelled", fetcher);
 }
 export async function raceBookings(requests, fetcher = fetch) {
     // Start every request before awaiting any of them. HTTP 409 is a response, not a rejected fetch.

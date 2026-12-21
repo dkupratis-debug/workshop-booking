@@ -105,7 +105,7 @@ After changing `frontend/*.ts`, commit both TypeScript and the generated `src/wo
 
 The checks include separate database connections, real concurrent HTTP requests, repeated request keys, cancellation/retry sequences, input validation and installing the built wheel outside the source tree. CI is configured for Windows and Linux on both supported Python versions; the badges link to actual run results. Static analysis covers Python, JavaScript/TypeScript and workflow files.
 
-The [dated validation record](docs/validation.md) describes the 97 Python tests, 13 frontend tests, Browser checks and their limits.
+The [dated validation record](docs/validation.md) describes the 103 Python tests, 25 frontend tests, Browser checks and their limits.
 
 ## Scope and next steps
 

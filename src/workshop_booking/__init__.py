@@ -6,9 +6,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
-from werkzeug.exceptions import BadRequest, HTTPException, RequestEntityTooLarge
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 from .storage import ACTORS, BookingError, BookingStore
+
+
+def unique_object(pairs):
+    """Do not silently choose a different actor, slot or retry key from duplicate fields."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON field.")
+        result[key] = value
+    return result
 
 
 def create_app(database_path=None, *, clock=None, testing=False):
@@ -86,10 +96,21 @@ def create_app(database_path=None, *, clock=None, testing=False):
             response.status_code = 503
             response.headers["Retry-After"] = "1"
             return response
+        app.logger.error(
+            "Database failure endpoint=%s type=%s sqlite_code=%s",
+            request.endpoint or "unmatched",
+            type(exception).__name__,
+            code,
+        )
         return error(500, "database_error", "The database request could not be completed.")
 
     @app.errorhandler(Exception)
-    def unexpected_error(_exception):
+    def unexpected_error(exception):
+        app.logger.error(
+            "Unexpected failure endpoint=%s type=%s",
+            request.endpoint or "unmatched",
+            type(exception).__name__,
+        )
         return error(500, "internal_error", "The request could not be completed.")
 
     def payload(fields):
@@ -105,8 +126,8 @@ def create_app(database_path=None, *, clock=None, testing=False):
         ):
             raise RequestEntityTooLarge()
         try:
-            body = request.get_json()
-        except BadRequest:
+            body = app.json.loads(data, object_pairs_hook=unique_object)
+        except ValueError:
             raise BookingError(400, "invalid_json", "The body must contain valid JSON.") from None
         if not isinstance(body, dict) or set(body) != set(fields):
             raise BookingError(400, "invalid_request", "Provide exactly the expected JSON fields.")
