@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/codeql.yml/badge.svg)](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A local reservation app for one fictional model-railroad workbench. Two people request the same slot; the database accepts exactly one active reservation. Retry a successful request without creating another booking, then cancel and let the other person reserve the slot.
 
