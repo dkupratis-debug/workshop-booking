@@ -11,6 +11,12 @@ A local reservation app for one fictional model-railroad workbench. Two people r
 
 ![Workshop Booking running locally, with a Durango-inspired workbench introduction and clearly labeled fictional actors.](docs/images/workshop-desktop.png)
 
+![Animated walkthrough of the local Workshop Booking app: Avery reserves a workbench hour, retries the same request, cancels it, retries the cancelled booking, then Avery and Jordan send competing requests for one slot.](assets/demo.gif)
+
+Recorded from the running local app: Avery reserves a slot, retries the same request, cancels it, retries the cancelled booking, then Avery and Jordan send competing requests for one hour. The still poster below is the same walkthrough for reduced-motion viewing.
+
+![Static reduced-motion poster of the Workshop Booking walkthrough, showing the real HTTP 201 and HTTP 409 race results after two competing requests.](assets/demo-poster.png)
+
 ## The engineering question
 
 Two requests can both observe an available slot before either writes. A disabled button does not protect against that race. This project puts the invariant in the database and gives a client an explicit way to retry after losing a response.
