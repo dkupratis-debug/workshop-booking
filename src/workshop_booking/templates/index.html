@@ -65,7 +65,7 @@
           <section class="panel request-panel">
             <p class="eyebrow">02 / CHECK THE RECEIPT</p>
             <h2 id="last-title">Last booking</h2>
-            <p class="section-note">A retry asks about the same request. It does not silently create a new one.</p>
+            <p class="section-note">A retry keeps the same request identity. A successful booking is not duplicated; an earlier failed attempt may now succeed.</p>
             <div id="last-booking"><p class="empty-copy">Your next booking will appear here.</p></div>
             <button class="button button-primary retry-button" id="retry-booking" type="button" disabled>Retry last booking</button>
             <p class="fine-print">Keeps the original actor, slot, and request key &mdash; even after a network failure. A new Reserve action creates a new key. This receipt is kept until the page reloads.</p>
@@ -92,7 +92,7 @@
             <div class="field"><label for="race-slot">Available time to compete for</label><select id="race-slot" disabled><option value="">Loading available times</option></select></div>
             <button class="button button-primary" id="race-button" type="button" disabled>Send both requests</button>
           </div>
-          <div id="race-results" class="race-results"><p class="empty-copy">No race has run. Choose an available time, then send both requests.</p></div>
+          <div id="race-results" class="race-results" role="group" aria-label="Competing request results" tabindex="-1"><p class="empty-copy">No race has run. Choose an available time, then send both requests.</p></div>
         </div>
       </section>
       <section class="activity-section" aria-labelledby="activity-title">

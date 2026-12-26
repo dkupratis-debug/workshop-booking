@@ -4,8 +4,8 @@ Local checks on December 20, 2026. The CI badges in the README link to hosted re
 
 ## Automated
 
-- **97 Python tests** passed on Windows with Python 3.13.17 and Flask 3.1.3.
-- **13 frontend tests** passed on Node 22.24.0 and Node 26.8.2. Repeating the tests across runtimes does not make them 26 distinct tests.
+- **103 Python tests** passed on Windows with Python 3.13.17 and Flask 3.1.3.
+- **25 frontend tests** passed on Node 22.24.0 and Node 26.8.2. Repeating the tests across runtimes does not increase the number of distinct tests.
 - TypeScript 5.9.3 strict compilation, Ruff lint/format, and actionlint passed. Optional actionlint shellcheck/pyflakes integrations were unavailable locally.
 - The built Python wheel was installed into a temporary folder outside the source tree. A subprocess verified it imported that installed copy and served its HTML, JavaScript modules, stylesheet and database health response.
 - npm reported no known vulnerabilities in the checked frontend dependency tree. This is not a full application or Python dependency audit.
@@ -35,3 +35,20 @@ The final capture had no horizontal document overflow at 320, 360 or 768 pixels,
 - The installed-wheel check resolves both paths before comparing them, accommodating Windows temporary-directory aliases.
 
 Security scope remains in [SECURITY.md](../SECURITY.md). Fictional actor selection is not authentication, and no public application deployment is claimed.
+
+## Follow-up reliability review, December 20
+
+- Six backend regressions cover duplicate actor/slot/key fields, escaped duplicate names and limited diagnostic logging on unexpected failures. They failed before the changes and pass afterward. Application error diagnostics contain endpoint/type and SQLite error code where applicable, not exception messages or request contents. The development server has its own access log.
+- Twelve additional frontend cases cover mismatched reservation identities/status, duplicate slot IDs, invalid time ranges and valid cancellation replays. Ten exposed incorrect acceptance in the original adapter; the other two preserve valid behavior.
+- Browser checks confirmed that a failed post-cancellation refresh moves focus to the schedule heading instead of a disabled control; a race retry returns focus to its own retry button; and an open, focused request-identity disclosure remains open and focused when a pending request finishes. Initial loading does not automatically move focus.
+- Retry wording now distinguishes replay of a successful booking from a previously failed attempt that can succeed later.
+
+These follow-up results are local. The successful published CI/CodeQL runs for the initial commit do not establish hosted results for this later patch.
+
+## Browser retry regression, December 26
+
+- The integrated branch passed 103 Python tests and 25 frontend tests locally on Windows, plus TypeScript compilation, Ruff lint/format, generated-asset verification and the installed-wheel smoke check. The installed application returns 404 for the test-only database inspection route.
+- A complete local Browser check forwarded a reservation to the real API, observed HTTP 201, and rejected its response at the page's fetch boundary. The page showed an unconfirmed outcome. After the visible actor changed to Jordan, its retry still sent Avery's identical actor, slot and request key. The API returned HTTP 200, `replayed: true`, and the original reservation ID; inspection found exactly one SQLite row. This simulated response loss, not a real network outage.
+- A separate [Playwright regression](browser-retry-test.md) now performs the same scenario by forwarding the request and aborting the first browser response. It checks the database both before and after retry and runs in the `Browser retry recovery` CI job. Local test discovery found one Chromium test; its hosted result must be checked on the current PR commit before merging.
+
+Normal Linux CI shutdown allows the fixture to remove its temporary database. Windows or a forced process kill can leave fictional test data in a temporary directory. No real booking data or production authentication is involved.

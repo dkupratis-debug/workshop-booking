@@ -17,7 +17,8 @@ function reservation(value: unknown): value is Reservation {
 function isSlot(value: unknown): value is Slot {
   if (!record(value) || !isId(value.id) ||
       typeof value.starts_at !== "string" || typeof value.ends_at !== "string" ||
-      !Number.isFinite(Date.parse(value.starts_at)) || !Number.isFinite(Date.parse(value.ends_at))) return false;
+      !Number.isFinite(Date.parse(value.starts_at)) || !Number.isFinite(Date.parse(value.ends_at)) ||
+      Date.parse(value.ends_at) <= Date.parse(value.starts_at)) return false;
   const saved = value.reservation;
   return saved === null || (record(saved) && isId(saved.id) && isActor(saved.actor) &&
     (saved.status === "active" || saved.status === "cancelled"));
@@ -39,6 +40,7 @@ export async function loadSchedule(fetcher: Fetcher = fetch): Promise<Schedule> 
     const body = await json(response);
     if (!response.ok) throw new Error(errorText(body, response.status));
     if (!record(body) || !Array.isArray(body.slots) || !body.slots.every(isSlot) ||
+        new Set(body.slots.map(slot => slot.id)).size !== body.slots.length ||
         !Array.isArray(body.actors) || body.actors.length !== 2 ||
         !actors.every(actor => (body.actors as unknown[]).includes(actor))) {
       throw new Error("The schedule response could not be verified. Try refreshing.");
@@ -49,7 +51,10 @@ export async function loadSchedule(fetcher: Fetcher = fetch): Promise<Schedule> 
     throw new Error("Could not reach the local app. Check that it is running, then refresh.");
   } finally { clearTimeout(timeout); }
 }
-async function post(path: string, body: unknown, booking: boolean, fetcher: Fetcher): Promise<Outcome> {
+async function post(
+  path: string, body: unknown, booking: boolean,
+  matchesRequest: (saved: Reservation) => boolean, fetcher: Fetcher,
+): Promise<Outcome> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
@@ -64,10 +69,10 @@ async function post(path: string, body: unknown, booking: boolean, fetcher: Fetc
       const extra = response.status === 503 ? " The database is busy; wait a moment before retrying." : "";
       return { kind: "http", ok: false, status: response.status, message: errorText(payload, response.status) + extra, code };
     }
-    if (!record(payload) || !reservation(payload.reservation) ||
+    if (!record(payload) || !reservation(payload.reservation) || !matchesRequest(payload.reservation) ||
         (booking && typeof payload.replayed !== "boolean")) {
       return { kind: "http", ok: false, status: response.status, code: "invalid_response",
-        message: "The response was incomplete. The request may have been applied. Refresh availability or retry the same booking to confirm." };
+        message: "The response could not be verified. The request may have been applied. Refresh availability or retry the same booking to confirm." };
     }
     return { kind: "http", ok: true, status: response.status, reservation: payload.reservation,
       replayed: booking ? payload.replayed as boolean : undefined,
@@ -80,10 +85,13 @@ async function post(path: string, body: unknown, booking: boolean, fetcher: Fetc
   } finally { clearTimeout(timeout); }
 }
 export function sendBooking(request: BookingRequest, fetcher: Fetcher = fetch): Promise<Outcome> {
-  return post("/api/reservations", request, true, fetcher);
+  const expected = { ...request };
+  return post("/api/reservations", expected, true,
+    saved => saved.slot_id === expected.slot_id && saved.actor === expected.actor, fetcher);
 }
 export function sendCancellation(id: string, actor: Actor, fetcher: Fetcher = fetch): Promise<Outcome> {
-  return post("/api/reservations/" + encodeURIComponent(id) + "/cancel", { actor }, false, fetcher);
+  return post("/api/reservations/" + encodeURIComponent(id) + "/cancel", { actor }, false,
+    saved => saved.id === id && saved.actor === actor && saved.status === "cancelled", fetcher);
 }
 export interface RaceResult { request: BookingRequest; outcome: Outcome }
 export async function raceBookings(requests: readonly BookingRequest[], fetcher: Fetcher = fetch): Promise<RaceResult[]> {

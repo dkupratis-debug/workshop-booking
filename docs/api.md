@@ -34,7 +34,9 @@ Keys contain 1–64 ASCII letters, digits, hyphens or underscores. They are scop
 
 Errors have shape `{"error":{"code":"machine_readable_code","message":"A useful explanation."}}`. The API uses `400` for invalid fields/JSON, `404` for unknown records, `409` for booking/key conflicts, `413` for oversized bodies, `415` for unsupported content type, and `503` with `Retry-After: 1` when the database is busy. Unexpected failures do not expose database paths or SQL.
 
-The request body limit is 4096 bytes. Unknown fields and non-object JSON are rejected. The accepted actor IDs are `avery` and `jordan`.
+The request body limit is 4096 bytes. Unknown fields, non-object JSON and duplicate field names are rejected before a write. Escaped names count as the same name after JSON decoding. The accepted actor IDs are `avery` and `jordan`.
+
+The interface checks that successful replies match the actor and booking it sent, and that a cancellation is actually cancelled. An inconsistent reply is shown as unverified; it does not change the original retry identity. A schedule with duplicate slot IDs or an end time at or before its start is rejected rather than displayed as trustworthy availability.
 
 ## Health
 

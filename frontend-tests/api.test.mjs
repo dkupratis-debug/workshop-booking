@@ -114,3 +114,75 @@ test("a repeated cancellation does not claim availability when someone else now 
   assert.equal(current.slots[0].reservation.actor, "jordan");
   assert.equal(current.slots[0].reservation.status, "active");
 });
+
+for (const replayed of [false, true]) {
+  for (const [label, mismatch] of [
+    ["actor", { actor: "jordan" }],
+    ["slot", { slot_id: "slot-2" }],
+  ]) {
+    test(`booking ${replayed ? "replay" : "creation"} rejects a different ${label}`, async () => {
+      const result = await sendBooking(request, async () =>
+        response({ reservation: { ...saved(), ...mismatch }, replayed }, replayed ? 200 : 201));
+      assert.equal(result.kind, "http");
+      assert.equal(result.status, replayed ? 200 : 201);
+      assert.equal(result.ok, false);
+      assert.equal(result.code, "invalid_response");
+      assert.equal(result.reservation, undefined);
+      assert.equal(result.replayed, undefined);
+      assert.match(result.message, /may have been applied/);
+      const retry = retryBooking(completeBooking(beginBooking(request), result));
+      assert.deepEqual(retry.request, request, "an unverified response must not change retry identity");
+    });
+  }
+}
+
+for (const [label, mismatch] of [
+  ["active status", { status: "active" }],
+  ["different reservation ID", { id: "reservation-someone-else" }],
+  ["different actor", { actor: "jordan" }],
+]) {
+  test(`cancellation rejects ${label} instead of reporting success`, async () => {
+    const result = await sendCancellation("reservation-avery", "avery", async () =>
+      response({ reservation: { ...saved(), status: "cancelled", ...mismatch } }));
+    assert.equal(result.kind, "http");
+    assert.equal(result.status, 200);
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "invalid_response");
+    assert.equal(result.reservation, undefined);
+    assert.match(result.message, /may have been applied/);
+  });
+}
+
+test("a matching booking replay can return its current cancelled status", async () => {
+  const cancelled = { ...saved(), status: "cancelled" };
+  const result = await sendBooking(request, async () => response({ reservation: cancelled, replayed: true }));
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 200);
+  assert.equal(result.replayed, true);
+  assert.deepEqual(result.reservation, cancelled);
+});
+
+const availableSlot = (overrides = {}) => ({
+  id: "slot-1", starts_at: "2027-01-02T16:00:00Z", ends_at: "2027-01-02T17:00:00Z",
+  reservation: null, ...overrides,
+});
+for (const [label, slots] of [
+  ["duplicate slot IDs", [availableSlot(), availableSlot({ starts_at: "2027-01-03T16:00:00Z", ends_at: "2027-01-03T17:00:00Z" })]],
+  ["a backwards time range", [availableSlot({ ends_at: "2027-01-02T15:00:00Z" })]],
+  ["a zero-length time range", [availableSlot({ ends_at: "2027-01-02T16:00:00Z" })]],
+]) {
+  test(`schedule validation rejects ${label}`, async () => {
+    await assert.rejects(() => loadSchedule(async () => response({ actors: ["avery", "jordan"], slots })),
+      /could not be verified/);
+  });
+}
+
+test("valid distinct schedule slots preserve availability and reservation identity", async () => {
+  const slots = [availableSlot(), availableSlot({
+    id: "slot-2", starts_at: "2027-01-03T16:00:00Z", ends_at: "2027-01-03T17:00:00Z",
+    reservation: { id: "reservation-jordan", actor: "jordan", status: "active" },
+  })];
+  const result = await loadSchedule(async () => response({ actors: ["jordan", "avery"], slots }));
+  assert.deepEqual(result.slots, slots);
+  assert.deepEqual(result.actors, ["avery", "jordan"]);
+});
