@@ -6,9 +6,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test frontend-tests/*.test.mjs"
+    "test": "node --test frontend-tests/*.test.mjs",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "typescript": "5.9.3"
   }
 }

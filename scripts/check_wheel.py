@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory(prefix="workshop-wheel-") as temp:
             "app = workshop_booking.create_app('smoke.sqlite3', testing=True); "
             "client = app.test_client(); "
             "assert client.get('/health').status_code == 200; "
+            "assert client.get('/__test__/reservations').status_code == 404; "
             "assert client.get('/').status_code == 200; "
             "assert client.get('/static/app.js').status_code == 200; "
             "assert client.get('/static/api.js').status_code == 200; "

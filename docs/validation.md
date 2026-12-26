@@ -44,3 +44,11 @@ Security scope remains in [SECURITY.md](../SECURITY.md). Fictional actor selecti
 - Retry wording now distinguishes replay of a successful booking from a previously failed attempt that can succeed later.
 
 These follow-up results are local. The successful published CI/CodeQL runs for the initial commit do not establish hosted results for this later patch.
+
+## Browser retry regression, December 26
+
+- The integrated branch passed 103 Python tests and 25 frontend tests locally on Windows, plus TypeScript compilation, Ruff lint/format, generated-asset verification and the installed-wheel smoke check. The installed application returns 404 for the test-only database inspection route.
+- A complete local Browser check forwarded a reservation to the real API, observed HTTP 201, and rejected its response at the page's fetch boundary. The page showed an unconfirmed outcome. After the visible actor changed to Jordan, its retry still sent Avery's identical actor, slot and request key. The API returned HTTP 200, `replayed: true`, and the original reservation ID; inspection found exactly one SQLite row. This simulated response loss, not a real network outage.
+- A separate [Playwright regression](browser-retry-test.md) now performs the same scenario by forwarding the request and aborting the first browser response. It checks the database both before and after retry and runs in the `Browser retry recovery` CI job. Local test discovery found one Chromium test; its hosted result must be checked on the current PR commit before merging.
+
+Normal Linux CI shutdown allows the fixture to remove its temporary database. Windows or a forced process kill can leave fictional test data in a temporary directory. No real booking data or production authentication is involved.

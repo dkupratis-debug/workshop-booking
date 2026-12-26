@@ -108,7 +108,7 @@ python -m build
 python scripts/check_wheel.py
 ```
 
-After changing `frontend/*.ts`, commit both TypeScript and the generated `src/workshop_booking/static/*.js`. CI rebuilds the files and rejects a mismatch. No browser framework or runtime npm dependency is needed.
+After changing `frontend/*.ts`, commit both TypeScript and the generated `src/workshop_booking/static/*.js`. CI rebuilds the files and rejects a mismatch. The application has no runtime npm dependencies. Playwright is a development dependency for the [lost-response browser regression](docs/browser-retry-test.md), which verifies a real committed booking survives a dropped reply and a UI retry without adding a second row.
 
 The checks include separate database connections, real concurrent HTTP requests, repeated request keys, cancellation/retry sequences, input validation and installing the built wheel outside the source tree. CI is configured for Windows and Linux on both supported Python versions; the badges link to actual run results. Static analysis covers Python, JavaScript/TypeScript and workflow files.
 
