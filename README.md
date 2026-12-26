@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/codeql.yml/badge.svg)](https://github.com/dkupratis-debug/workshop-booking/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A local reservation app for one fictional model-railroad workbench. Two people request the same slot; the database accepts exactly one active reservation. Retry a successful request without creating another booking, then cancel and let the other person reserve the slot.
 
@@ -10,6 +11,12 @@ A local reservation app for one fictional model-railroad workbench. Two people r
 [Portfolio](https://dkupratis-debug.github.io/) · [Follow David on GitHub](https://github.com/dkupratis-debug) · [Architecture](docs/architecture.md) · [Security boundary](SECURITY.md)
 
 ![Workshop Booking running locally, with a Durango-inspired workbench introduction and clearly labeled fictional actors.](docs/images/workshop-desktop.png)
+
+![Animated walkthrough of the local Workshop Booking app: Avery reserves a workbench hour, retries the same request, cancels it, retries the cancelled booking, then Avery and Jordan send competing requests for one slot.](assets/demo.gif)
+
+Recorded from the running local app: Avery reserves a slot, retries the same request, cancels it, retries the cancelled booking, then Avery and Jordan send competing requests for one hour. The still poster below is the same walkthrough for reduced-motion viewing.
+
+![Static reduced-motion poster of the Workshop Booking walkthrough, showing the real HTTP 201 and HTTP 409 race results after two competing requests.](assets/demo-poster.png)
 
 ## The engineering question
 
